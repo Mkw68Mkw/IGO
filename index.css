@@ -43,12 +43,8 @@ nav a.active {
 
 main {
     display: grid;
-    grid-template-columns: 1fr 450px;
-    gap: 24px;
-}
-
-main.admin {
     grid-template-columns: 1fr;
+    gap: 24px;
 }
 
 #cy {
@@ -139,8 +135,13 @@ button:disabled {
 .admin-actions {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: 8px;
+}
+
+.admin-actions .primary {
+    background: #16a34a;
+    border-color: #16a34a;
 }
 
 .hint {

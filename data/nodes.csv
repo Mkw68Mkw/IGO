@@ -1,9 +1,9 @@
-id;ressource;zone;cluster
-1;Node A;1;Cluster A
-2;Node B;1;Cluster A
-3;Node C;2;Cluster B
-4;Node D;2;Cluster B
-5;Node E;3;Cluster C
-6;Node F;3;Cluster C
-7;Node G;4;Cluster D
-8;Node H;4;Cluster D
+id;ressource;zone;cluster;script;status
+1;Node A;1;Cluster A;test.ps1;-
+2;Node B;1;Cluster A;;-
+3;Node C;2;Cluster B;;-
+4;Node D;2;Cluster B;;-
+5;Node E;3;Cluster C;;-
+6;Node F;3;Cluster C;;-
+7;Node G;4;Cluster D;;-
+8;Node H;4;Cluster D;;-

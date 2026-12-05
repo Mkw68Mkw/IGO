@@ -38,6 +38,16 @@ function renderAdminNodes() {
             node.cluster = event.target.value.trim();
         });
 
+        const scriptInput = document.createElement("input");
+        scriptInput.type = "text";
+        scriptInput.value = node.script;
+        scriptInput.addEventListener("input", event => {
+            node.script = event.target.value.trim();
+        });
+
+        const statusCell = document.createElement("td");
+        statusCell.textContent = node.status || "-";
+
         const deleteBtn = document.createElement("button");
         deleteBtn.type = "button";
         deleteBtn.textContent = "Löschen";
@@ -51,6 +61,8 @@ function renderAdminNodes() {
             wrapCell(nameInput),
             wrapCell(zoneSelect),
             wrapCell(clusterInput),
+            wrapCell(scriptInput),
+            statusCell,
             wrapCell(deleteBtn)
         );
 
@@ -115,7 +127,9 @@ function addNode() {
         id: nextNodeId(),
         name: "",
         zone: firstZone ? firstZone.id : 1,
-        cluster: ""
+        cluster: "",
+        script: "",
+        status: "-"
     });
 
     renderAdminNodes();
@@ -145,10 +159,7 @@ async function saveData() {
 
 async function init() {
     try {
-        await Promise.all([
-            loadNodes(),
-            loadZones()
-        ]);
+        await loadData();
 
         validateData();
 

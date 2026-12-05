@@ -7,6 +7,10 @@
 
     <display-name>OMS Rad</display-name>
 
+    <listener>
+        <listener-class>omsrad.DataBootstrap</listener-class>
+    </listener>
+
     <servlet>
         <servlet-name>DataServlet</servlet-name>
         <servlet-class>omsrad.DataServlet</servlet-class>
@@ -17,23 +21,21 @@
         <url-pattern>/api/data</url-pattern>
     </servlet-mapping>
 
-    <!-- Admin-UI: BASIC-Login beim Öffnen (Credentials für fetch) -->
-    <security-constraint>
-        <web-resource-collection>
-            <web-resource-name>admin-ui</web-resource-name>
-            <url-pattern>/admin.html</url-pattern>
-            <url-pattern>/admin.js</url-pattern>
-        </web-resource-collection>
-        <auth-constraint>
-            <role-name>oms-admin</role-name>
-        </auth-constraint>
-    </security-constraint>
+    <servlet>
+        <servlet-name>ExecuteServlet</servlet-name>
+        <servlet-class>omsrad.ExecuteServlet</servlet-class>
+    </servlet>
 
-    <!-- Schreib-Endpunkt: nur Rolle oms-admin -->
+    <servlet-mapping>
+        <servlet-name>ExecuteServlet</servlet-name>
+        <url-pattern>/api/execute</url-pattern>
+    </servlet-mapping>
+
+    <!-- Execute-Endpunkt: BASIC Auth -->
     <security-constraint>
         <web-resource-collection>
-            <web-resource-name>data-write</web-resource-name>
-            <url-pattern>/api/data</url-pattern>
+            <web-resource-name>execute-api</web-resource-name>
+            <url-pattern>/api/execute</url-pattern>
             <http-method>POST</http-method>
         </web-resource-collection>
         <auth-constraint>
@@ -41,11 +43,14 @@
         </auth-constraint>
     </security-constraint>
 
-    <!-- Build-Script nicht über HTTP ausliefern -->
+    <!-- Interne Dateien / Seed-CSVs nicht über HTTP ausliefern -->
     <security-constraint>
         <web-resource-collection>
-            <web-resource-name>deny-build</web-resource-name>
+            <web-resource-name>deny-internal</web-resource-name>
             <url-pattern>/compile.bat</url-pattern>
+            <url-pattern>/deploy.bat</url-pattern>
+            <url-pattern>/powershell_scripts/*</url-pattern>
+            <url-pattern>/data/*</url-pattern>
         </web-resource-collection>
         <auth-constraint/>
     </security-constraint>

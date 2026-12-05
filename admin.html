@@ -17,6 +17,13 @@
     </header>
 
     <main class="admin">
+        <div class="admin-actions">
+            <button type="button" id="save-data" class="primary">
+                Speichern
+            </button>
+            <p id="save-status" class="hint" aria-live="polite"></p>
+        </div>
+
         <section>
             <div class="section-header">
                 <h2>Nodes</h2>
@@ -30,6 +37,8 @@
                         <th>Name</th>
                         <th>Zone</th>
                         <th>Cluster</th>
+                        <th>Script</th>
+                        <th>Status</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -53,16 +62,9 @@
                 <tbody id="admin-zones"></tbody>
             </table>
         </section>
-
-        <div class="admin-actions">
-            <button type="button" id="save-data" class="primary">
-                Speichern
-            </button>
-            <p id="save-status" class="hint" aria-live="polite"></p>
-        </div>
     </main>
 
-    <script src="data.js"></script>
-    <script src="admin.js"></script>
+    <script src="data.js?v=4"></script>
+    <script src="admin.js?v=4"></script>
 </body>
 </html>

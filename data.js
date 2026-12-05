@@ -5,28 +5,23 @@
 let nodes = [];
 let zones = [];
 
-async function loadNodes() {
-    const response = await fetch("data/nodes.csv", {
+async function loadData() {
+    const response = await fetch("api/data", {
         cache: "no-store"
     });
 
     if (!response.ok) {
-        throw new Error("Nodes konnten nicht geladen werden.");
+        throw new Error("Daten konnten nicht geladen werden.");
     }
 
-    nodes = parseNodesCsv(await response.text());
-}
+    const payload = await response.json();
 
-async function loadZones() {
-    const response = await fetch("data/zones.csv", {
-        cache: "no-store"
-    });
-
-    if (!response.ok) {
-        throw new Error("Zonen konnten nicht geladen werden.");
+    if (!payload.nodesCsv || !payload.zonesCsv) {
+        throw new Error("Ungültige Datenantwort vom Server.");
     }
 
-    zones = parseZonesCsv(await response.text());
+    nodes = parseNodesCsv(payload.nodesCsv);
+    zones = parseZonesCsv(payload.zonesCsv);
 }
 
 function parseNodesCsv(csv) {
@@ -35,13 +30,15 @@ function parseNodesCsv(csv) {
         .slice(1)
         .filter(line => line.trim())
         .map(line => {
-            const [id, name, zone, cluster] = line.split(";");
+            const parts = line.split(";");
 
             return {
-                id: Number(id.trim()),
-                name: name.trim(),
-                zone: Number(zone.trim()),
-                cluster: cluster?.trim() || ""
+                id: Number(parts[0].trim()),
+                name: parts[1].trim(),
+                zone: Number(parts[2].trim()),
+                cluster: parts[3]?.trim() || "",
+                script: parts[4]?.trim() || "",
+                status: parts[5]?.trim() || "-"
             };
         });
 }
@@ -105,11 +102,18 @@ function nextNodeId() {
 }
 
 function nodesToCsv() {
-    const lines = ["id;ressource;zone;cluster"];
+    const lines = ["id;ressource;zone;cluster;script;status"];
 
     for (const node of nodes) {
         lines.push(
-            [node.id, node.name, node.zone, node.cluster].join(";")
+            [
+                node.id,
+                node.name,
+                node.zone,
+                node.cluster,
+                node.script,
+                node.status
+            ].join(";")
         );
     }
 
@@ -162,4 +166,32 @@ async function saveDataToServer() {
     }
 
     return result.message || "Daten wurden gespeichert.";
+}
+
+async function executeNode(nodeId) {
+    const body = new URLSearchParams();
+    body.set("nodeId", String(nodeId));
+
+    const response = await fetch("api/execute", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+        },
+        body: body.toString()
+    });
+
+    const text = await response.text();
+
+    if (response.status === 401) {
+        throw new Error(
+            "Nicht autorisiert. Bitte zuerst Admin öffnen und anmelden."
+        );
+    }
+
+    if (!response.ok) {
+        throw new Error(text || "Ausführung fehlgeschlagen.");
+    }
+
+    return text;
 }

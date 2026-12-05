@@ -18,12 +18,15 @@ if not exist "WEB-INF\classes" mkdir "WEB-INF\classes"
 javac -encoding UTF-8 ^
   -cp "%CATALINA_HOME%\lib\servlet-api.jar" ^
   -d "WEB-INF\classes" ^
-  "WEB-INF\src\omsrad\DataServlet.java"
+  "WEB-INF\src\omsrad\CsvStore.java" ^
+  "WEB-INF\src\omsrad\DataBootstrap.java" ^
+  "WEB-INF\src\omsrad\DataServlet.java" ^
+  "WEB-INF\src\omsrad\ExecuteServlet.java"
 
 if errorlevel 1 (
   echo Kompilierung fehlgeschlagen.
   exit /b 1
 )
 
-echo OK: WEB-INF\classes\omsrad\DataServlet.class
+echo OK: WEB-INF\classes\omsrad\*.class
 endlocal

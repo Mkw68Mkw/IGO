@@ -41,18 +41,9 @@ const cy = cytoscape({
             style: {
                 "width": 100,
                 "height": 100,
-                "background-color": "#263238",
+                "background-color": "data(color)",
                 "border-width": 0,
                 "color": "#ffffff",
-                "font-size": 16
-            }
-        },
-        {
-            selector: "#center",
-            style: {
-                "width": 100,
-                "height": 100,
-                "background-color": "#263238",
                 "font-size": 16
             }
         },
@@ -89,8 +80,8 @@ function renderGraph() {
         {
             data: {
                 id: "center",
-                label: "OMS",
-                color: "#263238"
+                label: "IM1",
+                color: "#003cb4"
             },
             position: {
                 x: centerX,
@@ -153,6 +144,40 @@ function renderGraph() {
 }
 
 // =========================
+// Status display (from CSV)
+// =========================
+
+function statusColor(status) {
+    if (status === "1") {
+        return "#22c55e";
+    }
+    if (status === "0") {
+        return "#ef4444";
+    }
+    return "#ffffff";
+}
+
+function applyNodeStatusStyle(node) {
+    const element = cy.getElementById(String(node.id));
+
+    if (element.empty()) {
+        return;
+    }
+
+    element.style("background-color", statusColor(node.status));
+}
+
+function applyAllNodeStatusStyles() {
+    nodes.forEach(applyNodeStatusStyle);
+}
+
+async function reloadNodesFromServer() {
+    await loadData();
+    applyAllNodeStatusStyles();
+    renderTable();
+}
+
+// =========================
 // Table (read-only)
 // =========================
 
@@ -176,7 +201,20 @@ function renderTable() {
         const clusterCell = document.createElement("td");
         clusterCell.textContent = node.cluster;
 
-        row.append(idCell, nameCell, zoneCell, clusterCell);
+        const scriptCell = document.createElement("td");
+        scriptCell.textContent = node.script;
+
+        const statusCell = document.createElement("td");
+        statusCell.textContent = node.status;
+
+        row.append(
+            idCell,
+            nameCell,
+            zoneCell,
+            clusterCell,
+            scriptCell,
+            statusCell
+        );
         table.appendChild(row);
     });
 }
@@ -187,14 +225,12 @@ function renderTable() {
 
 async function init() {
     try {
-        await Promise.all([
-            loadNodes(),
-            loadZones()
-        ]);
+        await loadData();
 
         validateData();
 
         renderGraph();
+        applyAllNodeStatusStyles();
         renderTable();
 
     } catch (error) {
@@ -204,6 +240,33 @@ async function init() {
 }
 
 init();
+
+cy.on("tap", "node", async event => {
+    const nodeId = event.target.id();
+
+    if (nodeId === "center") {
+        return;
+    }
+
+    const node = nodes.find(n => String(n.id) === nodeId);
+    if (!node || !node.script) {
+        return;
+    }
+
+    try {
+        const message = await executeNode(node.id);
+        await reloadNodesFromServer();
+        alert(message);
+    } catch (error) {
+        console.error(error);
+        try {
+            await reloadNodesFromServer();
+        } catch (reloadError) {
+            console.error(reloadError);
+        }
+        alert(error.message);
+    }
+});
 
 function syncBackground() {
     const center = cy.getElementById("center");
@@ -222,4 +285,5 @@ cy.on("pan zoom", syncBackground);
 window.addEventListener("resize", () => {
     cy.resize();
     renderGraph();
+    applyAllNodeStatusStyles();
 });
