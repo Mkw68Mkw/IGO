@@ -1,0 +1,9 @@
+id;ressource;zone;cluster
+a;Node A;1;Cluster A
+b;Node B;1;Cluster A
+c;Node C;2;Cluster B
+d;Node D;2;Cluster B
+e;Node E;3;Cluster C
+f;Node F;3;Cluster C
+g;Node G;4;Cluster D
+h;Node H;4;Cluster D

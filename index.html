@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMS Rad</title>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+    <h1>OMS Rad</h1>
+
+    <main>
+        <div id="cy"></div>
+
+        <section>
+            <h2>Nodes</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Ressource</th>
+                        <th>Zone</th>
+                        <th>Cluster</th>
+                    </tr>
+                </thead>
+                <tbody id="node-table"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script src="js/cytoscape.min.js"></script>
+    <script src="index.js"></script>
+</body>
+</html>
