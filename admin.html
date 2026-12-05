@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMS Rad – Admin</title>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+    <header>
+        <h1>OMS Rad</h1>
+        <nav>
+            <a href="index.html">Overview</a>
+            <a href="admin.html" class="active">Admin</a>
+        </nav>
+    </header>
+
+    <main class="admin">
+        <section>
+            <div class="section-header">
+                <h2>Nodes</h2>
+                <button type="button" id="add-node">Node hinzufügen</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Zone</th>
+                        <th>Cluster</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="admin-nodes"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <div class="section-header">
+                <h2>Zonen</h2>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Farbe</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-zones"></tbody>
+            </table>
+        </section>
+
+        <div class="admin-actions">
+            <button type="button" id="save-data" class="primary">
+                Speichern
+            </button>
+            <p id="save-status" class="hint" aria-live="polite"></p>
+        </div>
+    </main>
+
+    <script src="data.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>

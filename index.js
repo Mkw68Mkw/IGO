@@ -1,10 +1,6 @@
-
 // =========================
-// Data
+// Graph layout
 // =========================
-
-let nodes = [];
-let zones = [];
 
 const radius = 220;
 
@@ -14,98 +10,6 @@ const zoneAngles = {
     3: { start: 60,   width: 60 },
     4: { start: 120,  width: 120 }
 };
-
-// =========================
-// CSV: Nodes
-// =========================
-
-async function loadNodes() {
-    const response = await fetch("data/nodes.csv", {
-        cache: "no-store"
-    });
-
-    if (!response.ok) {
-        throw new Error("Nodes konnten nicht geladen werden.");
-    }
-
-    const csv = await response.text();
-
-    nodes = csv.trim()
-        .split(/\r?\n/)
-        .slice(1)
-        .filter(line => line.trim())
-        .map(line => {
-        const [id, name, zone, cluster] = line.split(";");
-
-        return {
-            id: id.trim(),
-            name: name.trim(),
-            zone: Number(zone.trim()),
-            cluster: cluster?.trim() || ""
-        };
-    });
-}
-
-// =========================
-// CSV: Zones
-// =========================
-
-async function loadZones() {
-    const response = await fetch("data/zones.csv", {
-        cache: "no-store"
-    });
-
-    if (!response.ok) {
-        throw new Error("Zonen konnten nicht geladen werden.");
-    }
-
-    const csv = await response.text();
-
-    zones = csv.trim()
-        .split(/\r?\n/)
-        .slice(1)
-        .filter(line => line.trim())
-        .map(line => {
-            const [id, name, color] = line.split(";");
-
-            return {
-                id: Number(id.trim()),
-                name: name.trim(),
-                color: color.trim()
-            };
-        });
-}
-
-// =========================
-// Validation
-// =========================
-
-function validateData() {
-    const zoneIds = zones.map(zone => zone.id);
-    const nodeIds = nodes.map(node => node.id);
-
-    if (zones.length !== 4 ||
-        ![1, 2, 3, 4].every(id => zoneIds.includes(id))) {
-        throw new Error("Es werden die Zonen 1 bis 4 benötigt.");
-    }
-
-    if (new Set(nodeIds).size !== nodeIds.length) {
-        throw new Error("Doppelte Node-IDs gefunden.");
-    }
-
-    for (const node of nodes) {
-        if (!node.id || node.id === "center" ||
-            node.id.startsWith("edge-")) {
-            throw new Error(`Ungültige Node-ID: ${node.id}`);
-        }
-
-        if (!zoneIds.includes(node.zone)) {
-            throw new Error(
-                `Ungültige Zone ${node.zone} bei Node ${node.id}`
-            );
-        }
-    }
-}
 
 // =========================
 // Cytoscape initialization
@@ -217,7 +121,7 @@ function renderGraph() {
 
             elements.push({
                 data: {
-                    id: node.id,
+                    id: String(node.id),
                     label: node.name,
                     color: zone.color
                 },
@@ -228,7 +132,7 @@ function renderGraph() {
                 data: {
                     id: "edge-" + node.id,
                     source: "center",
-                    target: node.id
+                    target: String(node.id)
                 }
             });
         });
@@ -249,7 +153,7 @@ function renderGraph() {
 }
 
 // =========================
-// Table
+// Table (read-only)
 // =========================
 
 function renderTable() {
@@ -258,40 +162,17 @@ function renderTable() {
     table.innerHTML = "";
 
     nodes.forEach(node => {
-
         const row = document.createElement("tr");
 
-        // ID
         const idCell = document.createElement("td");
         idCell.textContent = node.id;
 
-        // Name
         const nameCell = document.createElement("td");
         nameCell.textContent = node.name;
 
-        // Zone
         const zoneCell = document.createElement("td");
-        const select = document.createElement("select");
+        zoneCell.textContent = getZoneName(node.zone);
 
-        zones.forEach(zone => {
-            const option = document.createElement("option");
-
-            option.value = zone.id;
-            option.textContent = zone.name;
-            option.selected = node.zone === zone.id;
-
-            select.appendChild(option);
-        });
-
-        select.addEventListener("change", event => {
-            node.zone = Number(event.target.value);
-
-            renderGraph();
-        });
-
-        zoneCell.appendChild(select);
-
-        // Cluster
         const clusterCell = document.createElement("td");
         clusterCell.textContent = node.cluster;
 
