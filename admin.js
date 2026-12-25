@@ -18,6 +18,11 @@ function renderAdminNodes() {
         nameInput.addEventListener("input", event => {
             node.name = event.target.value.trim();
         });
+        nameInput.addEventListener("change", () => {
+            renderAdminNodes();
+        });
+
+        const hasChildren = getChildren(node.id).length > 0;
 
         const zoneSelect = document.createElement("select");
         zones.forEach(zone => {
@@ -27,8 +32,39 @@ function renderAdminNodes() {
             option.selected = node.zone === zone.id;
             zoneSelect.appendChild(option);
         });
+        // Children must stay in their parent's zone, so the zone is locked inside a hierarchy
+        if (node.parentId !== null || hasChildren) {
+            zoneSelect.disabled = true;
+            zoneSelect.title = hasChildren
+                ? "Zone eines Parents mit Child-Nodes kann nicht geändert werden."
+                : "Zone wird vom Parent übernommen.";
+        }
         zoneSelect.addEventListener("change", event => {
             node.zone = Number(event.target.value);
+            renderAdminNodes();
+        });
+
+        const parentSelect = document.createElement("select");
+        const noParentOption = document.createElement("option");
+        noParentOption.value = "";
+        noParentOption.textContent = "-";
+        parentSelect.appendChild(noParentOption);
+        nodes
+            .filter(candidate =>
+                candidate.zone === node.zone &&
+                !isSelfOrDescendant(candidate, node.id)
+            )
+            .forEach(candidate => {
+                const option = document.createElement("option");
+                option.value = candidate.id;
+                option.textContent = `${candidate.id} – ${candidate.name}`;
+                option.selected = node.parentId === candidate.id;
+                parentSelect.appendChild(option);
+            });
+        parentSelect.addEventListener("change", event => {
+            const value = event.target.value;
+            node.parentId = value ? Number(value) : null;
+            renderAdminNodes();
         });
 
         const clusterInput = document.createElement("input");
@@ -52,6 +88,13 @@ function renderAdminNodes() {
         deleteBtn.type = "button";
         deleteBtn.textContent = "Löschen";
         deleteBtn.addEventListener("click", () => {
+            if (getChildren(node.id).length > 0) {
+                alert(
+                    `Node ${node.id} hat Child-Nodes und kann nicht gelöscht werden. ` +
+                    "Zuerst die Child-Nodes löschen oder umhängen."
+                );
+                return;
+            }
             nodes.splice(index, 1);
             renderAdminNodes();
         });
@@ -60,6 +103,7 @@ function renderAdminNodes() {
             idCell,
             wrapCell(nameInput),
             wrapCell(zoneSelect),
+            wrapCell(parentSelect),
             wrapCell(clusterInput),
             wrapCell(scriptInput),
             statusCell,
@@ -107,6 +151,21 @@ function renderAdminZones() {
     });
 }
 
+function isSelfOrDescendant(candidate, nodeId) {
+    const visited = new Set();
+    let current = candidate;
+
+    while (current && !visited.has(current.id)) {
+        if (current.id === nodeId) {
+            return true;
+        }
+        visited.add(current.id);
+        current = current.parentId === null ? null : findNode(current.parentId);
+    }
+
+    return false;
+}
+
 function wrapCell(element) {
     const cell = document.createElement("td");
     cell.appendChild(element);
@@ -129,7 +188,8 @@ function addNode() {
         zone: firstZone ? firstZone.id : 1,
         cluster: "",
         script: "",
-        status: "-"
+        status: "-",
+        parentId: null
     });
 
     renderAdminNodes();

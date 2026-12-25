@@ -3,6 +3,7 @@
 // =========================
 
 const radius = 220;
+const ringGap = 110;
 
 const zoneAngles = {
     1: { start: -120, width: 60 },
@@ -90,42 +91,74 @@ function renderGraph() {
         }
     ];
 
+    function addNode(node, angle, depth, source, zone) {
+        const rad = angle * Math.PI / 180;
+        const distance = radius + depth * ringGap;
+
+        elements.push({
+            data: {
+                id: String(node.id),
+                label: node.name,
+                color: zone.color
+            },
+            position: {
+                x: centerX + distance * Math.cos(rad),
+                y: centerY + distance * Math.sin(rad)
+            }
+        });
+
+        elements.push({
+            data: {
+                id: "edge-" + node.id,
+                source: source,
+                target: String(node.id)
+            }
+        });
+    }
+
+    // Children share their parent's angular slice, so they stay inside its zone
+    function placeChildren(parent, angle, slice, depth, zone) {
+        const children = getChildren(parent.id);
+
+        children.forEach((child, index) => {
+            const childAngle =
+                angle - slice / 2 +
+                ((index + 1) * slice) / (children.length + 1);
+
+            addNode(child, childAngle, depth, String(parent.id), zone);
+            placeChildren(
+                child,
+                childAngle,
+                slice / (children.length + 1),
+                depth + 1,
+                zone
+            );
+        });
+    }
+
     // Calculate positions for each zone
     for (const zone of zones) {
 
-        const group = nodes.filter(
-            node => node.zone === zone.id
+        const roots = nodes.filter(
+            node => node.zone === zone.id && node.parentId === null
         );
 
-        group.forEach((node, index) => {
+        roots.forEach((node, index) => {
 
             const config = zoneAngles[zone.id];
 
             const angle =
                 config.start +
-                ((index + 1) * config.width) / (group.length + 1);
+                ((index + 1) * config.width) / (roots.length + 1);
 
-            const rad = angle * Math.PI / 180;
-
-            const x = centerX + radius * Math.cos(rad);
-            const y = centerY + radius * Math.sin(rad);
-
-            elements.push({
-                data: {
-                    id: String(node.id),
-                    label: node.name,
-                    color: zone.color
-                },
-                position: { x, y }
-            });
-
-            elements.push({
-                data: {
-                    id: "edge-" + node.id,
-                    source: "center",
-                    target: String(node.id)
-                }
-            });
+            addNode(node, angle, 0, "center", zone);
+            placeChildren(
+                node,
+                angle,
+                config.width / (roots.length + 1),
+                1,
+                zone
+            );
         });
     }
 
@@ -137,8 +170,12 @@ function renderGraph() {
         fit: false
     }).run();
 
-    cy.zoom(1);
-    cy.pan({ x: 0, y: 0 });
+    if (nodes.some(node => node.parentId !== null)) {
+        cy.fit(cy.elements(), 30);
+    } else {
+        cy.zoom(1);
+        cy.pan({ x: 0, y: 0 });
+    }
 
     syncBackground();
 }
@@ -198,6 +235,10 @@ function renderTable() {
         const zoneCell = document.createElement("td");
         zoneCell.textContent = getZoneName(node.zone);
 
+        const parentCell = document.createElement("td");
+        parentCell.textContent =
+            node.parentId === null ? "-" : getNodeName(node.parentId);
+
         const clusterCell = document.createElement("td");
         clusterCell.textContent = node.cluster;
 
@@ -211,6 +252,7 @@ function renderTable() {
             idCell,
             nameCell,
             zoneCell,
+            parentCell,
             clusterCell,
             scriptCell,
             statusCell

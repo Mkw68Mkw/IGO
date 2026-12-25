@@ -31,6 +31,7 @@ function parseNodesCsv(csv) {
         .filter(line => line.trim())
         .map(line => {
             const parts = line.split(";");
+            const parentId = parts[6]?.trim();
 
             return {
                 id: Number(parts[0].trim()),
@@ -38,7 +39,8 @@ function parseNodesCsv(csv) {
                 zone: Number(parts[2].trim()),
                 cluster: parts[3]?.trim() || "",
                 script: parts[4]?.trim() || "",
-                status: parts[5]?.trim() || "-"
+                status: parts[5]?.trim() || "-",
+                parentId: parentId ? Number(parentId) : null
             };
         });
 }
@@ -87,6 +89,56 @@ function validateData() {
             );
         }
     }
+
+    for (const node of nodes) {
+        if (node.parentId === null) {
+            continue;
+        }
+
+        if (node.parentId === node.id) {
+            throw new Error(
+                `Node ${node.id} kann nicht sein eigener Parent sein.`
+            );
+        }
+
+        const parent = findNode(node.parentId);
+        if (!parent) {
+            throw new Error(
+                `Ungültige Parent-ID ${node.parentId} bei Node ${node.id}`
+            );
+        }
+
+        if (parent.zone !== node.zone) {
+            throw new Error(
+                `Node ${node.id} muss in derselben Zone wie Parent ${parent.id} liegen.`
+            );
+        }
+
+        const visited = new Set();
+        let current = node;
+        while (current && current.parentId !== null) {
+            if (visited.has(current.id)) {
+                throw new Error(
+                    `Zyklus in Parent-Beziehung bei Node ${node.id}`
+                );
+            }
+            visited.add(current.id);
+            current = findNode(current.parentId);
+        }
+    }
+}
+
+function findNode(id) {
+    return nodes.find(node => node.id === id);
+}
+
+function getChildren(id) {
+    return nodes.filter(node => node.parentId === id);
+}
+
+function getNodeName(id) {
+    const node = findNode(id);
+    return node ? node.name : "";
 }
 
 function getZoneName(zoneId) {
@@ -102,7 +154,7 @@ function nextNodeId() {
 }
 
 function nodesToCsv() {
-    const lines = ["id;ressource;zone;cluster;script;status"];
+    const lines = ["id;ressource;zone;cluster;script;status;parent_id"];
 
     for (const node of nodes) {
         lines.push(
@@ -112,7 +164,8 @@ function nodesToCsv() {
                 node.zone,
                 node.cluster,
                 node.script,
-                node.status
+                node.status,
+                node.parentId === null ? "" : node.parentId
             ].join(";")
         );
     }

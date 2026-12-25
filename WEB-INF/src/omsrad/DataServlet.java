@@ -62,6 +62,12 @@ public class DataServlet extends HttpServlet {
                         "Parameter nodesCsv und zonesCsv sind erforderlich.");
             }
 
+            // An outdated, still open admin page would otherwise silently drop all parent relations
+            if (!nodesCsv.trim().split("\\r?\\n", 2)[0].trim().endsWith(";parent_id")) {
+                throw new IllegalArgumentException(
+                        "Veraltete Seite: parent_id fehlt. Bitte Seite neu laden (Strg+F5).");
+            }
+
             List<NodeRecord> nodes = CsvStore.parseNodesCsv(nodesCsv);
             List<ZoneRecord> zones = CsvStore.parseZonesCsv(zonesCsv);
             CsvStore.saveBoth(nodes, zones);

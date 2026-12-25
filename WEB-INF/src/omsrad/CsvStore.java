@@ -7,8 +7,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import javax.servlet.ServletContext;
@@ -119,7 +121,8 @@ final class CsvStore {
                             node.zone,
                             node.cluster,
                             node.script,
-                            status
+                            status,
+                            node.parentId
                     ));
                     found = true;
                 } else {
@@ -152,9 +155,13 @@ final class CsvStore {
 
             int id;
             int zone;
+            Integer parentId = null;
             try {
                 id = Integer.parseInt(parts[0].trim());
                 zone = Integer.parseInt(parts[2].trim());
+                if (parts.length > 6 && !parts[6].trim().isEmpty()) {
+                    parentId = Integer.parseInt(parts[6].trim());
+                }
             } catch (NumberFormatException ex) {
                 throw new IllegalArgumentException("Ungültige Node-Zeile: " + line);
             }
@@ -170,7 +177,8 @@ final class CsvStore {
                     zone,
                     parts.length > 3 ? parts[3].trim() : "",
                     parts.length > 4 ? parts[4].trim() : "",
-                    status
+                    status,
+                    parentId
             ));
         }
 
@@ -224,12 +232,12 @@ final class CsvStore {
             throw new IllegalArgumentException("Es werden die Zonen 1 bis 4 benötigt.");
         }
 
-        Set<Integer> nodeIds = new HashSet<>();
+        Map<Integer, NodeRecord> byId = new HashMap<>();
         for (NodeRecord node : nodes) {
             if (node.id < 1) {
                 throw new IllegalArgumentException("Ungültige Node-ID: " + node.id);
             }
-            if (!nodeIds.add(node.id)) {
+            if (byId.put(node.id, node) != null) {
                 throw new IllegalArgumentException("Doppelte Node-IDs gefunden.");
             }
             if (!zoneIds.contains(node.zone)) {
@@ -237,17 +245,49 @@ final class CsvStore {
                         "Ungültige Zone " + node.zone + " bei Node " + node.id);
             }
         }
+
+        for (NodeRecord node : nodes) {
+            if (node.parentId == null) {
+                continue;
+            }
+            if (node.parentId == node.id) {
+                throw new IllegalArgumentException(
+                        "Node " + node.id + " kann nicht sein eigener Parent sein.");
+            }
+            NodeRecord parent = byId.get(node.parentId);
+            if (parent == null) {
+                throw new IllegalArgumentException(
+                        "Ungültige Parent-ID " + node.parentId + " bei Node " + node.id);
+            }
+            if (parent.zone != node.zone) {
+                throw new IllegalArgumentException(
+                        "Node " + node.id + " muss in derselben Zone wie Parent "
+                                + parent.id + " liegen.");
+            }
+
+            Set<Integer> visited = new HashSet<>();
+            NodeRecord current = node;
+            while (current != null && current.parentId != null) {
+                if (!visited.add(current.id)) {
+                    throw new IllegalArgumentException(
+                            "Zyklus in Parent-Beziehung bei Node " + node.id);
+                }
+                current = byId.get(current.parentId);
+            }
+        }
     }
 
     static String toNodesCsv(List<NodeRecord> nodes) {
-        StringBuilder sb = new StringBuilder("id;ressource;zone;cluster;script;status\n");
+        StringBuilder sb = new StringBuilder("id;ressource;zone;cluster;script;status;parent_id\n");
         for (NodeRecord node : nodes) {
             sb.append(node.id).append(';')
                     .append(csvSafe(node.name)).append(';')
                     .append(node.zone).append(';')
                     .append(csvSafe(node.cluster)).append(';')
                     .append(csvSafe(node.script)).append(';')
-                    .append(csvSafe(node.status)).append('\n');
+                    .append(csvSafe(node.status)).append(';')
+                    .append(node.parentId == null ? "" : String.valueOf(node.parentId))
+                    .append('\n');
         }
         return sb.toString();
     }
@@ -381,14 +421,17 @@ final class CsvStore {
         final String cluster;
         final String script;
         final String status;
+        final Integer parentId;
 
-        NodeRecord(int id, String name, int zone, String cluster, String script, String status) {
+        NodeRecord(int id, String name, int zone, String cluster, String script, String status,
+                   Integer parentId) {
             this.id = id;
             this.name = name;
             this.zone = zone;
             this.cluster = cluster;
             this.script = script;
             this.status = status;
+            this.parentId = parentId;
         }
     }
 
