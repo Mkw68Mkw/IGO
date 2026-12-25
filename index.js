@@ -659,10 +659,11 @@ function syncBackground() {
     if (center.empty()) return;
 
     const position = center.renderedPosition();
-    const container = cy.container();
+    // The sector background sits on panel 5 itself, whose padding box matches the #cy box
+    const panel = cy.container().parentElement;
 
-    container.style.setProperty("--center-x", `${position.x}px`);
-    container.style.setProperty("--center-y", `${position.y}px`);
+    panel.style.setProperty("--center-x", `${position.x}px`);
+    panel.style.setProperty("--center-y", `${position.y}px`);
 }
 
 cy.on("pan zoom", () => {

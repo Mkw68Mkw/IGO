@@ -69,10 +69,24 @@ main {
     font-size: 0.85rem;
 }
 
+/*
+ * Layer order: sector background (here) < #panel-links (1) < Cytoscape canvas (2) < buttons/panel nodes (3).
+ * The background lives on the panel, not on #cy, because the transparent canvas must cover the links.
+ */
 .panel-graph {
     position: relative;
     padding: 0;
-    border: none;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+
+    background: conic-gradient(
+        from -30deg at
+        var(--center-x, 50%) var(--center-y, 50%),
+        #fafafa 0deg 60deg,
+        #e8f0f7 60deg 180deg,
+        #fafafa 180deg 240deg,
+        #f0edf5 240deg 360deg
+    );
 }
 
 /* Recenter and reset-layout buttons, styled like in IGR */
@@ -81,7 +95,7 @@ main {
     position: absolute;
     top: 12px;
     right: 12px;
-    z-index: 2;
+    z-index: 3;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -144,7 +158,7 @@ main {
 /* Mirrors the Cytoscape node style in index.js; --node-scale follows the graph zoom */
 .panel-node {
     position: relative;
-    z-index: 1;
+    z-index: 3;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -171,6 +185,7 @@ main {
 
 #panel-links {
     position: absolute;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;
@@ -182,19 +197,10 @@ main {
 }
 
 #cy {
+    position: relative;
+    z-index: 2;
     width: 100%;
     height: 100%;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-
-    background: conic-gradient(
-        from -30deg at
-        var(--center-x, 50%) var(--center-y, 50%),
-        #fafafa 0deg 60deg,
-        #e8f0f7 60deg 180deg,
-        #fafafa 180deg 240deg,
-        #f0edf5 240deg 360deg
-    );
 }
 
 section {
