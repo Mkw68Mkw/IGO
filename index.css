@@ -75,8 +75,9 @@ main {
     border: none;
 }
 
-/* Recenter button, styled like in IGR */
-#recenter {
+/* Recenter and reset-layout buttons, styled like in IGR */
+#recenter,
+#reset-layout {
     position: absolute;
     top: 12px;
     right: 12px;
@@ -95,12 +96,18 @@ main {
     transition: all 0.3s ease;
 }
 
-#recenter:hover {
+#reset-layout {
+    top: 64px;
+}
+
+#recenter:hover,
+#reset-layout:hover {
     background: #0056b3;
     transform: scale(1.1);
 }
 
-#recenter:active {
+#recenter:active,
+#reset-layout:active {
     transform: scale(0.95);
 }
 
@@ -108,11 +115,24 @@ main {
     position: relative;
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-evenly;
-    align-content: space-evenly;
+    justify-content: center;
+    align-content: center;
     align-items: center;
     gap: 16px;
     overflow: hidden;
+}
+
+/* Side panels stack nodes vertically, top/bottom panels line them up horizontally */
+.panel[data-panel="4"],
+.panel[data-panel="6"] {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.panel[data-panel="2"],
+.panel[data-panel="8"] {
+    flex-direction: row;
+    flex-wrap: nowrap;
 }
 
 .panel-label {
@@ -139,6 +159,14 @@ main {
     font-size: calc(12px * var(--node-scale, 1));
     white-space: nowrap;
     cursor: pointer;
+    touch-action: none;
+    user-select: none;
+}
+
+/* Manually placed panel node: left/top is its center */
+.panel-node.positioned {
+    position: absolute;
+    transform: translate(-50%, -50%);
 }
 
 #panel-links {

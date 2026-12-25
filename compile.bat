@@ -21,7 +21,8 @@ javac -encoding UTF-8 ^
   "WEB-INF\src\omsrad\CsvStore.java" ^
   "WEB-INF\src\omsrad\DataBootstrap.java" ^
   "WEB-INF\src\omsrad\DataServlet.java" ^
-  "WEB-INF\src\omsrad\ExecuteServlet.java"
+  "WEB-INF\src\omsrad\ExecuteServlet.java" ^
+  "WEB-INF\src\omsrad\PositionServlet.java"
 
 if errorlevel 1 (
   echo Kompilierung fehlgeschlagen.

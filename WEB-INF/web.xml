@@ -31,6 +31,28 @@
         <url-pattern>/api/execute</url-pattern>
     </servlet-mapping>
 
+    <servlet>
+        <servlet-name>PositionServlet</servlet-name>
+        <servlet-class>omsrad.PositionServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>PositionServlet</servlet-name>
+        <url-pattern>/api/positions</url-pattern>
+    </servlet-mapping>
+
+    <!-- Positions-Endpunkt: BASIC Auth -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>positions-api</web-resource-name>
+            <url-pattern>/api/positions</url-pattern>
+            <http-method>POST</http-method>
+        </web-resource-collection>
+        <auth-constraint>
+            <role-name>oms-admin</role-name>
+        </auth-constraint>
+    </security-constraint>
+
     <!-- Execute-Endpunkt: BASIC Auth -->
     <security-constraint>
         <web-resource-collection>

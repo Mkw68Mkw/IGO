@@ -62,15 +62,15 @@ public class DataServlet extends HttpServlet {
                         "Parameter nodesCsv und zonesCsv sind erforderlich.");
             }
 
-            // An outdated, still open admin page would otherwise silently drop parent/panel columns
+            // An outdated, still open admin page would otherwise silently drop newer columns
             if (!nodesCsv.trim().split("\\r?\\n", 2)[0].trim().equals(CsvStore.NODES_HEADER)) {
                 throw new IllegalArgumentException(
-                        "Veraltete Seite: parent_id/panel_id fehlt. Bitte Seite neu laden (Strg+F5).");
+                        "Veraltete Seite: Spalten fehlen. Bitte Seite neu laden (Strg+F5).");
             }
 
             List<NodeRecord> nodes = CsvStore.parseNodesCsv(nodesCsv);
             List<ZoneRecord> zones = CsvStore.parseZonesCsv(zonesCsv);
-            CsvStore.saveBoth(nodes, zones);
+            CsvStore.saveFromAdmin(nodes, zones);
 
             writeJson(response, HttpServletResponse.SC_OK,
                     "{\"ok\":true,\"message\":\"Daten wurden gespeichert.\"}");
@@ -86,7 +86,7 @@ public class DataServlet extends HttpServlet {
         }
     }
 
-    private static String jsonString(String value) {
+    static String jsonString(String value) {
         if (value == null) {
             return "\"\"";
         }
@@ -99,7 +99,7 @@ public class DataServlet extends HttpServlet {
                 + "\"";
     }
 
-    private static void writeJson(HttpServletResponse response, int status, String body)
+    static void writeJson(HttpServletResponse response, int status, String body)
             throws IOException {
         response.setStatus(status);
         try (PrintWriter out = response.getWriter()) {

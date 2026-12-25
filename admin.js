@@ -52,7 +52,11 @@ function renderAdminNodes() {
                 if (node.zone === null) {
                     node.zone = zones[0] ? zones[0].id : 1;
                 }
+            } else {
+                node.links = [];
             }
+            // A manual position only makes sense in its original panel and zone
+            node.positionX = node.positionY = null;
             renderAdminNodes();
         });
 
@@ -80,6 +84,8 @@ function renderAdminNodes() {
         zoneSelect.addEventListener("change", event => {
             const value = event.target.value;
             node.zone = value ? Number(value) : null;
+            node.links = [];
+            node.positionX = node.positionY = null;
             renderAdminNodes();
         });
 
@@ -105,7 +111,32 @@ function renderAdminNodes() {
         parentSelect.addEventListener("change", event => {
             const value = event.target.value;
             node.parentId = value ? Number(value) : null;
+            node.links = node.links.filter(linkId => linkId !== node.parentId);
             renderAdminNodes();
+        });
+
+        // Cross links (no hierarchy): only within panel 5 and the same zone
+        const linksSelect = document.createElement("select");
+        linksSelect.multiple = true;
+        linksSelect.disabled = !inGraph;
+        nodes
+            .filter(candidate =>
+                inGraph &&
+                candidate.id !== node.id &&
+                candidate.id !== node.parentId &&
+                candidate.panelId === GRAPH_PANEL &&
+                candidate.zone === node.zone
+            )
+            .forEach(candidate => {
+                const option = document.createElement("option");
+                option.value = candidate.id;
+                option.textContent = `${candidate.id} – ${candidate.name}`;
+                option.selected = node.links.includes(candidate.id);
+                linksSelect.appendChild(option);
+            });
+        linksSelect.size = Math.min(Math.max(linksSelect.options.length, 1), 4);
+        linksSelect.addEventListener("change", () => {
+            node.links = [...linksSelect.selectedOptions].map(option => Number(option.value));
         });
 
         const clusterInput = document.createElement("input");
@@ -136,6 +167,13 @@ function renderAdminNodes() {
                 );
                 return;
             }
+            if (isLinkTarget(node.id)) {
+                alert(
+                    `Andere Nodes verlinken auf Node ${node.id}, er kann nicht gelöscht werden. ` +
+                    "Zuerst die Links entfernen."
+                );
+                return;
+            }
             nodes.splice(index, 1);
             renderAdminNodes();
         });
@@ -146,6 +184,7 @@ function renderAdminNodes() {
             wrapCell(panelSelect),
             wrapCell(zoneSelect),
             wrapCell(parentSelect),
+            wrapCell(linksSelect),
             wrapCell(clusterInput),
             wrapCell(scriptInput),
             statusCell,
@@ -232,7 +271,8 @@ function addNode() {
         script: "",
         status: "-",
         parentId: null,
-        panelId: GRAPH_PANEL
+        panelId: GRAPH_PANEL,
+        links: []
     });
 
     renderAdminNodes();

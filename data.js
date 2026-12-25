@@ -6,7 +6,9 @@ let nodes = [];
 let zones = [];
 
 const GRAPH_PANEL = 5;
-const NODES_HEADER = "id;ressource;zone;cluster;script;status;parent_id;panel_id";
+const NODES_HEADER =
+    "id;ressource;zone;cluster;script;status;parent_id;panel_id;links;position_x;position_y";
+const MAX_GRAPH_COORDINATE = 100000;
 
 async function loadData() {
     const response = await fetch("api/data", {
@@ -37,6 +39,9 @@ function parseNodesCsv(csv) {
             const zone = parts[2]?.trim();
             const parentId = parts[6]?.trim();
             const panelId = parts[7]?.trim();
+            const links = parts[8]?.trim();
+            const positionX = parts[9]?.trim();
+            const positionY = parts[10]?.trim();
 
             return {
                 id: Number(parts[0].trim()),
@@ -46,7 +51,10 @@ function parseNodesCsv(csv) {
                 script: parts[4]?.trim() || "",
                 status: parts[5]?.trim() || "-",
                 parentId: parentId ? Number(parentId) : null,
-                panelId: panelId ? Number(panelId) : GRAPH_PANEL
+                panelId: panelId ? Number(panelId) : GRAPH_PANEL,
+                links: links ? links.split("|").map(link => Number(link.trim())) : [],
+                positionX: positionX ? Number(positionX) : null,
+                positionY: positionY ? Number(positionY) : null
             };
         });
 }
@@ -104,6 +112,8 @@ function validateData() {
                 `Ungültige Zone ${node.zone} bei Node ${node.id}`
             );
         }
+
+        validatePosition(node);
     }
 
     for (const node of nodes) {
@@ -144,6 +154,79 @@ function validateData() {
             current = findNode(current.parentId);
         }
     }
+
+    validateLinks();
+}
+
+// Cross links are not part of the hierarchy, so they need no cycle check, only unique edges
+function validateLinks() {
+    const edges = new Set(
+        nodes
+            .filter(node => node.parentId !== null)
+            .map(node => edgeKey(node.id, node.parentId))
+    );
+
+    for (const node of nodes) {
+        if (node.links.length === 0) {
+            continue;
+        }
+
+        if (node.panelId !== GRAPH_PANEL) {
+            throw new Error(`Links sind nur in Panel 5 erlaubt (Node ${node.id}).`);
+        }
+
+        for (const linkId of node.links) {
+            if (linkId === node.id) {
+                throw new Error(
+                    `Node ${node.id} kann nicht mit sich selbst verlinkt sein.`
+                );
+            }
+
+            const target = Number.isInteger(linkId) ? findNode(linkId) : null;
+            if (!target) {
+                throw new Error(`Ungültige Link-ID ${linkId} bei Node ${node.id}`);
+            }
+
+            if (target.panelId !== GRAPH_PANEL || target.zone !== node.zone) {
+                throw new Error(
+                    `Link von Node ${node.id} zu Node ${linkId} muss in Panel 5 und derselben Zone liegen.`
+                );
+            }
+
+            const key = edgeKey(node.id, linkId);
+            if (edges.has(key)) {
+                throw new Error(
+                    `Doppelte Verbindung zwischen Node ${node.id} und Node ${linkId}`
+                );
+            }
+            edges.add(key);
+        }
+    }
+}
+
+// Panel 5: model coordinates relative to IM1. Outer panels: node center relative to the panel (0..1).
+// Nodes created in the admin page have no position fields at all, hence the == null checks.
+function validatePosition(node) {
+    if (node.positionX == null && node.positionY == null) {
+        return;
+    }
+
+    const min = node.panelId === GRAPH_PANEL ? -MAX_GRAPH_COORDINATE : 0;
+    const max = node.panelId === GRAPH_PANEL ? MAX_GRAPH_COORDINATE : 1;
+    const valid = [node.positionX, node.positionY]
+        .every(value => Number.isFinite(value) && value >= min && value <= max);
+
+    if (!valid) {
+        throw new Error(`Ungültige Position bei Node ${node.id}`);
+    }
+}
+
+function edgeKey(a, b) {
+    return `${Math.min(a, b)}-${Math.max(a, b)}`;
+}
+
+function isLinkTarget(id) {
+    return nodes.some(node => node.links.includes(id));
 }
 
 function findNode(id) {
@@ -187,7 +270,10 @@ function nodesToCsv() {
                 node.script,
                 node.status,
                 node.parentId === null ? "" : node.parentId,
-                node.panelId
+                node.panelId,
+                node.links.join("|"),
+                node.positionX ?? "",
+                node.positionY ?? ""
             ].join(";")
         );
     }
@@ -241,6 +327,53 @@ async function saveDataToServer() {
     }
 
     return result.message || "Daten wurden gespeichert.";
+}
+
+async function postPositions(params) {
+    const response = await fetch("api/positions", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+        },
+        body: new URLSearchParams(params).toString()
+    });
+
+    let result = {};
+    try {
+        result = await response.json();
+    } catch (error) {
+        // Antwort ohne JSON
+    }
+
+    if (response.status === 401) {
+        throw new Error("Nicht autorisiert. Bitte zuerst Admin öffnen und anmelden.");
+    }
+
+    if (!response.ok) {
+        throw new Error(result.error || "Speichern fehlgeschlagen.");
+    }
+}
+
+// Sends the zone and panel the page loaded, so the server can detect concurrent admin changes
+async function saveNodePosition(node, x, y) {
+    await postPositions({
+        id: node.id,
+        panelId: node.panelId,
+        zone: node.zone ?? "",
+        x,
+        y
+    });
+    node.positionX = x;
+    node.positionY = y;
+}
+
+async function resetLayout() {
+    await postPositions({ reset: "all" });
+    nodes.forEach(node => {
+        node.positionX = null;
+        node.positionY = null;
+    });
 }
 
 async function executeNode(nodeId) {
