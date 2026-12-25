@@ -70,8 +70,38 @@ main {
 }
 
 .panel-graph {
+    position: relative;
     padding: 0;
     border: none;
+}
+
+/* Recenter button, styled like in IGR */
+#recenter {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #0074d9;
+    color: white;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    transition: all 0.3s ease;
+}
+
+#recenter:hover {
+    background: #0056b3;
+    transform: scale(1.1);
+}
+
+#recenter:active {
+    transform: scale(0.95);
 }
 
 .panel:not(.panel-graph) {

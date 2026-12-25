@@ -173,8 +173,8 @@ function renderGraph() {
         fit: false
     }).run();
 
-    if (graphNodes.some(node => node.parentId !== null)) {
-        cy.fit(cy.elements(), 30);
+    if (hasGraphHierarchy()) {
+        cy.fit(cy.elements(), FIT_PADDING);
     } else {
         cy.zoom(1);
         cy.pan({ x: 0, y: 0 });
@@ -182,6 +182,26 @@ function renderGraph() {
 
     syncBackground();
 }
+
+const FIT_PADDING = 30;
+
+function hasGraphHierarchy() {
+    return nodes.some(
+        node => node.panelId === GRAPH_PANEL && node.parentId !== null
+    );
+}
+
+// Animates back to the same view renderGraph() sets initially; pan/zoom events keep overlays in sync
+function recenter() {
+    const target = hasGraphHierarchy()
+        ? { fit: { eles: cy.elements(), padding: FIT_PADDING } }
+        : { zoom: 1, pan: { x: 0, y: 0 } };
+
+    cy.stop();
+    cy.animate({ ...target, duration: 500 });
+}
+
+document.getElementById("recenter").addEventListener("click", recenter);
 
 // =========================
 // Nodes outside panel 5
