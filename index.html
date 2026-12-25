@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OMS Rad</title>
-    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="index.css?v=9">
 </head>
 <body>
 
@@ -17,7 +17,20 @@
     </header>
 
     <main>
-        <div id="cy"></div>
+        <div class="dashboard">
+            <div class="panel" data-panel="1"><span class="panel-label">1</span></div>
+            <div class="panel" data-panel="2"><span class="panel-label">2</span></div>
+            <div class="panel" data-panel="3"><span class="panel-label">3</span></div>
+            <div class="panel" data-panel="4"><span class="panel-label">4</span></div>
+            <div class="panel panel-graph" data-panel="5">
+                <div id="cy"></div>
+            </div>
+            <div class="panel" data-panel="6"><span class="panel-label">6</span></div>
+            <div class="panel" data-panel="7"><span class="panel-label">7</span></div>
+            <div class="panel" data-panel="8"><span class="panel-label">8</span></div>
+            <div class="panel" data-panel="9"><span class="panel-label">9</span></div>
+            <svg id="panel-links"></svg>
+        </div>
 
         <section>
             <h2>Nodes</h2>
@@ -40,7 +53,7 @@
     </main>
 
     <script src="js/cytoscape.min.js"></script>
-    <script src="data.js?v=5"></script>
-    <script src="index.js?v=5"></script>
+    <script src="data.js?v=6"></script>
+    <script src="index.js?v=9"></script>
 </body>
 </html>

@@ -22,9 +22,47 @@ function renderAdminNodes() {
             renderAdminNodes();
         });
 
-        const hasChildren = getChildren(node.id).length > 0;
+        const inGraph = node.panelId === GRAPH_PANEL;
+        const hasGraphChildren = getChildren(node.id)
+            .some(child => child.panelId === GRAPH_PANEL);
+
+        const panelSelect = document.createElement("select");
+        for (let panelId = 1; panelId <= 9; panelId++) {
+            const option = document.createElement("option");
+            option.value = panelId;
+            option.textContent = panelId;
+            option.selected = node.panelId === panelId;
+            panelSelect.appendChild(option);
+        }
+        // Panel-5 children need a panel-5 parent, so such a parent cannot leave panel 5
+        if (inGraph && hasGraphChildren) {
+            panelSelect.disabled = true;
+            panelSelect.title =
+                "Panel eines Parents mit Child-Nodes in Panel 5 kann nicht geändert werden.";
+        }
+        panelSelect.addEventListener("change", event => {
+            node.panelId = Number(event.target.value);
+            if (node.panelId === GRAPH_PANEL) {
+                const parent = node.parentId === null ? null : findNode(node.parentId);
+                if (parent && parent.panelId === GRAPH_PANEL) {
+                    node.zone = parent.zone;
+                } else {
+                    node.parentId = null;
+                }
+                if (node.zone === null) {
+                    node.zone = zones[0] ? zones[0].id : 1;
+                }
+            }
+            renderAdminNodes();
+        });
 
         const zoneSelect = document.createElement("select");
+        if (!inGraph) {
+            const noZoneOption = document.createElement("option");
+            noZoneOption.value = "";
+            noZoneOption.textContent = "-";
+            zoneSelect.appendChild(noZoneOption);
+        }
         zones.forEach(zone => {
             const option = document.createElement("option");
             option.value = zone.id;
@@ -33,25 +71,28 @@ function renderAdminNodes() {
             zoneSelect.appendChild(option);
         });
         // Children must stay in their parent's zone, so the zone is locked inside a hierarchy
-        if (node.parentId !== null || hasChildren) {
+        if (inGraph && (node.parentId !== null || hasGraphChildren)) {
             zoneSelect.disabled = true;
-            zoneSelect.title = hasChildren
+            zoneSelect.title = hasGraphChildren
                 ? "Zone eines Parents mit Child-Nodes kann nicht geändert werden."
                 : "Zone wird vom Parent übernommen.";
         }
         zoneSelect.addEventListener("change", event => {
-            node.zone = Number(event.target.value);
+            const value = event.target.value;
+            node.zone = value ? Number(value) : null;
             renderAdminNodes();
         });
 
         const parentSelect = document.createElement("select");
         const noParentOption = document.createElement("option");
         noParentOption.value = "";
-        noParentOption.textContent = "-";
+        noParentOption.textContent = "IM1";
         parentSelect.appendChild(noParentOption);
+        // Nodes outside panel 5 may link to any node (cross-panel)
         nodes
             .filter(candidate =>
-                candidate.zone === node.zone &&
+                (!inGraph ||
+                    (candidate.panelId === GRAPH_PANEL && candidate.zone === node.zone)) &&
                 !isSelfOrDescendant(candidate, node.id)
             )
             .forEach(candidate => {
@@ -102,6 +143,7 @@ function renderAdminNodes() {
         row.append(
             idCell,
             wrapCell(nameInput),
+            wrapCell(panelSelect),
             wrapCell(zoneSelect),
             wrapCell(parentSelect),
             wrapCell(clusterInput),
@@ -189,7 +231,8 @@ function addNode() {
         cluster: "",
         script: "",
         status: "-",
-        parentId: null
+        parentId: null,
+        panelId: GRAPH_PANEL
     });
 
     renderAdminNodes();

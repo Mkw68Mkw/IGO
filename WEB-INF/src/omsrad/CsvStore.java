@@ -23,6 +23,10 @@ final class CsvStore {
 
     static final Object WRITE_LOCK = new Object();
 
+    static final String NODES_HEADER = "id;ressource;zone;cluster;script;status;parent_id;panel_id";
+
+    static final int DEFAULT_PANEL = 5;
+
     private static volatile Path dataDir;
 
     private CsvStore() {
@@ -122,7 +126,8 @@ final class CsvStore {
                             node.cluster,
                             node.script,
                             status,
-                            node.parentId
+                            node.parentId,
+                            node.panelId
                     ));
                     found = true;
                 } else {
@@ -154,14 +159,14 @@ final class CsvStore {
             }
 
             int id;
-            int zone;
-            Integer parentId = null;
+            Integer zone;
+            Integer parentId;
+            Integer panelId;
             try {
                 id = Integer.parseInt(parts[0].trim());
-                zone = Integer.parseInt(parts[2].trim());
-                if (parts.length > 6 && !parts[6].trim().isEmpty()) {
-                    parentId = Integer.parseInt(parts[6].trim());
-                }
+                zone = parseOptionalInt(parts, 2);
+                parentId = parseOptionalInt(parts, 6);
+                panelId = parseOptionalInt(parts, 7);
             } catch (NumberFormatException ex) {
                 throw new IllegalArgumentException("Ungültige Node-Zeile: " + line);
             }
@@ -178,11 +183,19 @@ final class CsvStore {
                     parts.length > 3 ? parts[3].trim() : "",
                     parts.length > 4 ? parts[4].trim() : "",
                     status,
-                    parentId
+                    parentId,
+                    panelId == null ? DEFAULT_PANEL : panelId
             ));
         }
 
         return nodes;
+    }
+
+    private static Integer parseOptionalInt(String[] parts, int index) {
+        if (parts.length <= index || parts[index].trim().isEmpty()) {
+            return null;
+        }
+        return Integer.parseInt(parts[index].trim());
     }
 
     static List<ZoneRecord> parseZonesCsv(String csv) {
@@ -240,7 +253,14 @@ final class CsvStore {
             if (byId.put(node.id, node) != null) {
                 throw new IllegalArgumentException("Doppelte Node-IDs gefunden.");
             }
-            if (!zoneIds.contains(node.zone)) {
+            if (node.panelId < 1 || node.panelId > 9) {
+                throw new IllegalArgumentException(
+                        "Ungültiges Panel " + node.panelId + " bei Node " + node.id);
+            }
+            // Only the radial graph in panel 5 needs a zone
+            boolean zoneRequired = node.panelId == DEFAULT_PANEL;
+            if ((node.zone == null && zoneRequired)
+                    || (node.zone != null && !zoneIds.contains(node.zone))) {
                 throw new IllegalArgumentException(
                         "Ungültige Zone " + node.zone + " bei Node " + node.id);
             }
@@ -259,9 +279,11 @@ final class CsvStore {
                 throw new IllegalArgumentException(
                         "Ungültige Parent-ID " + node.parentId + " bei Node " + node.id);
             }
-            if (parent.zone != node.zone) {
+            // Panel-5 nodes are laid out radially, so their parent must be in the same panel and zone
+            if (node.panelId == DEFAULT_PANEL
+                    && (parent.panelId != DEFAULT_PANEL || !node.zone.equals(parent.zone))) {
                 throw new IllegalArgumentException(
-                        "Node " + node.id + " muss in derselben Zone wie Parent "
+                        "Node " + node.id + " muss in Panel 5 und derselben Zone wie Parent "
                                 + parent.id + " liegen.");
             }
 
@@ -278,15 +300,16 @@ final class CsvStore {
     }
 
     static String toNodesCsv(List<NodeRecord> nodes) {
-        StringBuilder sb = new StringBuilder("id;ressource;zone;cluster;script;status;parent_id\n");
+        StringBuilder sb = new StringBuilder(NODES_HEADER + "\n");
         for (NodeRecord node : nodes) {
             sb.append(node.id).append(';')
                     .append(csvSafe(node.name)).append(';')
-                    .append(node.zone).append(';')
+                    .append(node.zone == null ? "" : String.valueOf(node.zone)).append(';')
                     .append(csvSafe(node.cluster)).append(';')
                     .append(csvSafe(node.script)).append(';')
                     .append(csvSafe(node.status)).append(';')
-                    .append(node.parentId == null ? "" : String.valueOf(node.parentId))
+                    .append(node.parentId == null ? "" : String.valueOf(node.parentId)).append(';')
+                    .append(node.panelId)
                     .append('\n');
         }
         return sb.toString();
@@ -417,14 +440,15 @@ final class CsvStore {
     static final class NodeRecord {
         final int id;
         final String name;
-        final int zone;
+        final Integer zone;
         final String cluster;
         final String script;
         final String status;
         final Integer parentId;
+        final int panelId;
 
-        NodeRecord(int id, String name, int zone, String cluster, String script, String status,
-                   Integer parentId) {
+        NodeRecord(int id, String name, Integer zone, String cluster, String script, String status,
+                   Integer parentId, int panelId) {
             this.id = id;
             this.name = name;
             this.zone = zone;
@@ -432,6 +456,7 @@ final class CsvStore {
             this.script = script;
             this.status = status;
             this.parentId = parentId;
+            this.panelId = panelId;
         }
     }
 

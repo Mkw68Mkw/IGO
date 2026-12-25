@@ -118,7 +118,8 @@ function renderGraph() {
 
     // Children share their parent's angular slice, so they stay inside its zone
     function placeChildren(parent, angle, slice, depth, zone) {
-        const children = getChildren(parent.id);
+        const children = getChildren(parent.id)
+            .filter(child => child.panelId === GRAPH_PANEL);
 
         children.forEach((child, index) => {
             const childAngle =
@@ -137,9 +138,11 @@ function renderGraph() {
     }
 
     // Calculate positions for each zone
+    const graphNodes = nodes.filter(node => node.panelId === GRAPH_PANEL);
+
     for (const zone of zones) {
 
-        const roots = nodes.filter(
+        const roots = graphNodes.filter(
             node => node.zone === zone.id && node.parentId === null
         );
 
@@ -170,7 +173,7 @@ function renderGraph() {
         fit: false
     }).run();
 
-    if (nodes.some(node => node.parentId !== null)) {
+    if (graphNodes.some(node => node.parentId !== null)) {
         cy.fit(cy.elements(), 30);
     } else {
         cy.zoom(1);
@@ -178,6 +181,112 @@ function renderGraph() {
     }
 
     syncBackground();
+}
+
+// =========================
+// Nodes outside panel 5
+// =========================
+
+function renderPanelNodes() {
+    document.querySelectorAll(".panel-node").forEach(element => element.remove());
+
+    nodes
+        .filter(node => node.panelId !== GRAPH_PANEL)
+        .forEach(node => {
+            const panel = document.querySelector(`.panel[data-panel="${node.panelId}"]`);
+            if (!panel) {
+                return;
+            }
+
+            const element = document.createElement("div");
+            element.className = "panel-node";
+            element.dataset.nodeId = node.id;
+            element.textContent = node.name;
+            element.title = node.name;
+            element.addEventListener("click", () => runNode(node.id));
+            panel.appendChild(element);
+        });
+}
+
+// Cross-panel edges live in an SVG overlay, because they leave the Cytoscape container
+function drawPanelLinks() {
+    const svg = document.getElementById("panel-links");
+    svg.parentElement.style.setProperty("--node-scale", cy.zoom());
+    const dashboardRect = svg.getBoundingClientRect();
+    const cyRect = cy.container().getBoundingClientRect();
+
+    svg.innerHTML = "";
+
+    function elementCenter(nodeId) {
+        const element = document.querySelector(`.panel-node[data-node-id="${nodeId}"]`);
+        if (!element) {
+            return null;
+        }
+        const rect = element.getBoundingClientRect();
+        return {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            r: rect.width / 2
+        };
+    }
+
+    function graphNodeCenter(nodeId) {
+        const element = cy.getElementById(String(nodeId));
+        if (element.empty()) {
+            return null;
+        }
+        const position = element.renderedPosition();
+        const x = cyRect.left + position.x;
+        const y = cyRect.top + position.y;
+        const clampedX = Math.min(Math.max(x, cyRect.left), cyRect.right);
+        const clampedY = Math.min(Math.max(y, cyRect.top), cyRect.bottom);
+        // Parent panned out of view: end the line at the panel 5 border
+        const visible = clampedX === x && clampedY === y;
+        return {
+            x: clampedX,
+            y: clampedY,
+            r: visible ? element.renderedOuterWidth() / 2 : 0
+        };
+    }
+
+    nodes
+        .filter(node => node.panelId !== GRAPH_PANEL)
+        .forEach(node => {
+            const from = elementCenter(node.id);
+            let to;
+            // Empty parent_id means a direct link to IM1, as in the radial graph
+            if (node.parentId === null) {
+                to = graphNodeCenter("center");
+            } else {
+                const parent = findNode(node.parentId);
+                to = parent && (parent.panelId === GRAPH_PANEL
+                    ? graphNodeCenter(parent.id)
+                    : elementCenter(parent.id));
+            }
+
+            if (!from || !to) {
+                return;
+            }
+
+            // Start and end on the circle borders, not in the centers
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            const length = Math.hypot(dx, dy);
+            if (length <= from.r + to.r) {
+                return;
+            }
+            const ux = dx / length;
+            const uy = dy / length;
+
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", from.x + ux * from.r - dashboardRect.left);
+            line.setAttribute("y1", from.y + uy * from.r - dashboardRect.top);
+            line.setAttribute("x2", to.x - ux * to.r - dashboardRect.left);
+            line.setAttribute("y2", to.y - uy * to.r - dashboardRect.top);
+            // Same rendered width as the Cytoscape edges (2px at zoom 1)
+            line.setAttribute("stroke-width", 2 * cy.zoom());
+            svg.appendChild(line);
+        });
 }
 
 // =========================
@@ -195,6 +304,14 @@ function statusColor(status) {
 }
 
 function applyNodeStatusStyle(node) {
+    if (node.panelId !== GRAPH_PANEL) {
+        const element = document.querySelector(`.panel-node[data-node-id="${node.id}"]`);
+        if (element) {
+            element.style.backgroundColor = statusColor(node.status);
+        }
+        return;
+    }
+
     const element = cy.getElementById(String(node.id));
 
     if (element.empty()) {
@@ -272,8 +389,10 @@ async function init() {
         validateData();
 
         renderGraph();
+        renderPanelNodes();
         applyAllNodeStatusStyles();
         renderTable();
+        drawPanelLinks();
 
     } catch (error) {
         console.error(error);
@@ -283,14 +402,18 @@ async function init() {
 
 init();
 
-cy.on("tap", "node", async event => {
+cy.on("tap", "node", event => {
     const nodeId = event.target.id();
 
     if (nodeId === "center") {
         return;
     }
 
-    const node = nodes.find(n => String(n.id) === nodeId);
+    runNode(Number(nodeId));
+});
+
+async function runNode(nodeId) {
+    const node = findNode(nodeId);
     if (!node || !node.script) {
         return;
     }
@@ -308,7 +431,7 @@ cy.on("tap", "node", async event => {
         }
         alert(error.message);
     }
-});
+}
 
 function syncBackground() {
     const center = cy.getElementById("center");
@@ -322,10 +445,14 @@ function syncBackground() {
     container.style.setProperty("--center-y", `${position.y}px`);
 }
 
-cy.on("pan zoom", syncBackground);
+cy.on("pan zoom", () => {
+    syncBackground();
+    drawPanelLinks();
+});
 
 window.addEventListener("resize", () => {
     cy.resize();
     renderGraph();
     applyAllNodeStatusStyles();
+    drawPanelLinks();
 });

@@ -62,10 +62,10 @@ public class DataServlet extends HttpServlet {
                         "Parameter nodesCsv und zonesCsv sind erforderlich.");
             }
 
-            // An outdated, still open admin page would otherwise silently drop all parent relations
-            if (!nodesCsv.trim().split("\\r?\\n", 2)[0].trim().endsWith(";parent_id")) {
+            // An outdated, still open admin page would otherwise silently drop parent/panel columns
+            if (!nodesCsv.trim().split("\\r?\\n", 2)[0].trim().equals(CsvStore.NODES_HEADER)) {
                 throw new IllegalArgumentException(
-                        "Veraltete Seite: parent_id fehlt. Bitte Seite neu laden (Strg+F5).");
+                        "Veraltete Seite: parent_id/panel_id fehlt. Bitte Seite neu laden (Strg+F5).");
             }
 
             List<NodeRecord> nodes = CsvStore.parseNodesCsv(nodesCsv);

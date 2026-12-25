@@ -5,6 +5,9 @@
 let nodes = [];
 let zones = [];
 
+const GRAPH_PANEL = 5;
+const NODES_HEADER = "id;ressource;zone;cluster;script;status;parent_id;panel_id";
+
 async function loadData() {
     const response = await fetch("api/data", {
         cache: "no-store"
@@ -31,16 +34,19 @@ function parseNodesCsv(csv) {
         .filter(line => line.trim())
         .map(line => {
             const parts = line.split(";");
+            const zone = parts[2]?.trim();
             const parentId = parts[6]?.trim();
+            const panelId = parts[7]?.trim();
 
             return {
                 id: Number(parts[0].trim()),
                 name: parts[1].trim(),
-                zone: Number(parts[2].trim()),
+                zone: zone ? Number(zone) : null,
                 cluster: parts[3]?.trim() || "",
                 script: parts[4]?.trim() || "",
                 status: parts[5]?.trim() || "-",
-                parentId: parentId ? Number(parentId) : null
+                parentId: parentId ? Number(parentId) : null,
+                panelId: panelId ? Number(panelId) : GRAPH_PANEL
             };
         });
 }
@@ -83,7 +89,17 @@ function validateData() {
             throw new Error(`Ungültige Node-ID: ${node.id}`);
         }
 
-        if (!zoneIds.includes(node.zone)) {
+        if (!Number.isInteger(node.panelId) ||
+            node.panelId < 1 || node.panelId > 9) {
+            throw new Error(
+                `Ungültiges Panel ${node.panelId} bei Node ${node.id}`
+            );
+        }
+
+        // Only the radial graph in panel 5 needs a zone
+        const zoneRequired = node.panelId === GRAPH_PANEL;
+        if ((node.zone === null && zoneRequired) ||
+            (node.zone !== null && !zoneIds.includes(node.zone))) {
             throw new Error(
                 `Ungültige Zone ${node.zone} bei Node ${node.id}`
             );
@@ -108,9 +124,11 @@ function validateData() {
             );
         }
 
-        if (parent.zone !== node.zone) {
+        // Panel-5 nodes are laid out radially, so their parent must be in the same panel and zone
+        if (node.panelId === GRAPH_PANEL &&
+            (parent.panelId !== GRAPH_PANEL || parent.zone !== node.zone)) {
             throw new Error(
-                `Node ${node.id} muss in derselben Zone wie Parent ${parent.id} liegen.`
+                `Node ${node.id} muss in Panel 5 und derselben Zone wie Parent ${parent.id} liegen.`
             );
         }
 
@@ -142,6 +160,9 @@ function getNodeName(id) {
 }
 
 function getZoneName(zoneId) {
+    if (zoneId === null) {
+        return "-";
+    }
     const zone = zones.find(z => z.id === zoneId);
     return zone ? zone.name : String(zoneId);
 }
@@ -154,18 +175,19 @@ function nextNodeId() {
 }
 
 function nodesToCsv() {
-    const lines = ["id;ressource;zone;cluster;script;status;parent_id"];
+    const lines = [NODES_HEADER];
 
     for (const node of nodes) {
         lines.push(
             [
                 node.id,
                 node.name,
-                node.zone,
+                node.zone === null ? "" : node.zone,
                 node.cluster,
                 node.script,
                 node.status,
-                node.parentId === null ? "" : node.parentId
+                node.parentId === null ? "" : node.parentId,
+                node.panelId
             ].join(";")
         );
     }
